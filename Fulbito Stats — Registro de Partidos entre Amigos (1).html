@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fulbito Stats — Registro de Partidos entre Amigos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            pitch: {
+              950: '#081016',
+              900: '#0d1720',
+              850: '#12202c',
+              800: '#172938',
+              700: '#213a4e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #081016;
+      color: #f1f5f9;
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 4%, rgba(245, 158, 11, 0.08), transparent 30%);
+      min-height: 100vh;
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1720;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #213a4e;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #2f5069;
+    }
+
+    .stat-btn {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      transition: all 0.15s ease;
+      font-weight: 600;
+      font-size: 13px;
+      line-height: 1;
+      user-select: none;
+    }
+    .stat-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+    .stat-btn:active {
+      transform: scale(0.94);
+    }
+
+    .inline-num-input {
+      width: 44px;
+      text-align: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 2px 4px;
+      font-variant-numeric: tabular-nums;
+      transition: all 0.15s ease;
+    }
+    .inline-num-input:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .inline-num-input:focus {
+      outline: none;
+      background: #0d1720;
+      border-color: #10b981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+    }
+    /* Remove number input spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .tab-btn {
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .th-sort {
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.15s ease;
+    }
+    .th-sort:hover {
+      color: #ffffff;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.22s ease-out;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: toastIn 0.2s ease-out;
+    }
+
+    body.readonly-mode .admin-only {
+      display: none !important;
+    }
+    body:not(.readonly-mode) .readonly-only {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-16">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+      <div class="flex items-start gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-950/60 shrink-0">
+          <i data-lucide="trophy" class="w-6 h-6 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="groupTitle" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Fulbito entre Amigos</h1>
+            <button id="editTitleBtn" title="Cambiar nombre del grupo" class="admin-only p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="readOnlyBadge" class="readonly-only inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              <i data-lucide="lock" class="w-3 h-3"></i> Solo lectura
+            </span>
+            <span id="demoBadge" class="hidden admin-only inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Datos de ejemplo
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Tabla editable de goles, partidos jugados, victorias, derrotas y figura de cada fecha.
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="exitPreviewBtn" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="unlock" class="w-4 h-4"></i>
+          <span>Volver a Admin</span>
+        </button>
+        <button id="openAddPlayerBtn" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pitch-800 hover:bg-pitch-700 text-slate-100 border border-white/10 text-xs sm:text-sm font-medium transition">
+          <i data-lucide="user-plus" class="w-4 h-4 text-emerald-400"></i>
+          <span>Agregar jugador</span>
+        </button>
+        <button id="openNewMatchBtn" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-950/50 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Registrar partido</span>
+        </button>
+        <div class="relative">
+          <button id="moreMenuBtn" title="Más opciones" class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-pitch-800 hover:bg-pitch-700 text-slate-300 border border-white/10 transition">
+            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+          </button>
+          <div id="moreMenu" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-pitch-850 border border-white/10 shadow-2xl shadow-black/60 py-1.5 z-40">
+            <button id="previewReadOnlyBtn" class="admin-only w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-sky-300 hover:bg-sky-500/10 transition text-left">
+              <i data-lucide="eye" class="w-4 h-4 text-sky-400"></i>
+              <span>Vista previa solo lectura</span>
+            </button>
+            <button id="exportReadOnlyHtmlBtn" class="admin-only w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-emerald-300 hover:bg-emerald-500/10 transition text-left">
+              <i data-lucide="globe" class="w-4 h-4 text-emerald-400"></i>
+              <span>Descargar versión pública (.html)</span>
+            </button>
+            <button id="copyReadOnlyLinkBtn" class="admin-only w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-slate-200 hover:bg-white/5 transition text-left">
+              <i data-lucide="link" class="w-4 h-4 text-indigo-400"></i>
+              <span>Copiar link solo lectura</span>
+            </button>
+            <div class="admin-only my-1 border-t border-white/10"></div>
+            <button id="copySummaryBtn" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-slate-200 hover:bg-white/5 transition text-left">
+              <i data-lucide="share-2" class="w-4 h-4 text-emerald-400"></i>
+              <span>Copiar resumen WhatsApp</span>
+            </button>
+            <button id="exportCsvBtn" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-slate-200 hover:bg-white/5 transition text-left">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-400"></i>
+              <span>Exportar tabla (CSV)</span>
+            </button>
+            <button id="exportJsonBtn" class="admin-only w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-slate-200 hover:bg-white/5 transition text-left">
+              <i data-lucide="download" class="w-4 h-4 text-indigo-400"></i>
+              <span>Exportar respaldo (JSON)</span>
+            </button>
+            <button id="importJsonTriggerBtn" class="admin-only w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-slate-200 hover:bg-white/5 transition text-left">
+              <i data-lucide="upload" class="w-4 h-4 text-amber-400"></i>
+              <span>Importar respaldo (JSON)</span>
+            </button>
+            <div class="admin-only my-1 border-t border-white/10"></div>
+            <button id="loadDemoBtn" class="admin-only w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-slate-300 hover:bg-white/5 transition text-left">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+              <span>Cargar datos de ejemplo</span>
+            </button>
+            <button id="resetAllBtn" class="admin-only w-full flex items-center gap-2.5 px-3.5 py-2 text-xs sm:text-sm text-rose-300 hover:bg-rose-500/10 transition text-left">
+              <i data-lucide="trash-2" class="w-4 h-4 text-rose-400"></i>
+              <span>Empezar en cero</span>
+            </button>
+          </div>
+          <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </header>
+
+    <!-- Demo banner -->
+    <div id="demoBanner" class="hidden admin-only mb-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm text-amber-200">
+        <i data-lucide="info" class="w-4 h-4 shrink-0 text-amber-400"></i>
+        <span>Estás viendo jugadores y números de ejemplo para probar la tabla y los gráficos. Podés editarlos directo o limpiar todo para cargar tu grupo.</span>
+      </div>
+      <button id="bannerClearBtn" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold transition">
+        Limpiar y empezar en cero
+      </button>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-6">
+      <div class="rounded-2xl bg-pitch-900/90 border border-white/10 p-4 shadow-lg shadow-black/20">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>Jugadores</span>
+          <i data-lucide="users" class="w-4 h-4 text-sky-400"></i>
+        </div>
+        <div id="kpiPlayers" class="text-2xl font-extrabold text-white mt-2 tabular-nums">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">En la lista activa</div>
+      </div>
+
+      <div class="rounded-2xl bg-pitch-900/90 border border-white/10 p-4 shadow-lg shadow-black/20">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>Partidos</span>
+          <i data-lucide="calendar-check-2" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div id="kpiMatches" class="text-2xl font-extrabold text-white mt-2 tabular-nums">0</div>
+        <div id="kpiMatchesSub" class="text-[11px] text-slate-500 mt-0.5">En historial</div>
+      </div>
+
+      <div class="rounded-2xl bg-pitch-900/90 border border-white/10 p-4 shadow-lg shadow-black/20">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
+          <span>Goles totales</span>
+          <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+        </div>
+        <div id="kpiGoals" class="text-2xl font-extrabold text-white mt-2 tabular-nums">0</div>
+        <div id="kpiGoalsAvg" class="text-[11px] text-slate-500 mt-0.5">0.0 por jugador</div>
+      </div>
+
+      <div class="rounded-2xl bg-pitch-900/90 border border-emerald-500/20 p-4 shadow-lg shadow-black/20">
+        <div class="flex items-center justify-between text-emerald-300 text-xs font-medium">
+          <span>Goleador</span>
+          <i data-lucide="award" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div class="flex items-center gap-2 mt-2 min-w-0"><span id="kpiTopScorerAvatar" class="shrink-0"></span><div id="kpiTopScorer" class="text-lg sm:text-xl font-extrabold text-white truncate">—</div></div>
+        <div id="kpiTopScorerSub" class="text-[11px] text-emerald-400/90 mt-0.5 tabular-nums">0 goles</div>
+      </div>
+
+      <div class="col-span-2 lg:col-span-1 rounded-2xl bg-pitch-900/90 border border-amber-500/25 p-4 shadow-lg shadow-black/20">
+        <div class="flex items-center justify-between text-amber-300 text-xs font-medium">
+          <span>Más Figuras</span>
+          <i data-lucide="star" class="w-4 h-4 text-amber-400 fill-amber-400/20"></i>
+        </div>
+        <div class="flex items-center gap-2 mt-2 min-w-0"><span id="kpiTopMvpAvatar" class="shrink-0"></span><div id="kpiTopMvp" class="text-lg sm:text-xl font-extrabold text-white truncate">—</div></div>
+        <div id="kpiTopMvpSub" class="text-[11px] text-amber-300/90 mt-0.5 tabular-nums">0 veces figura</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <div class="flex items-center gap-2 border-b border-white/10 pb-3 mb-5 overflow-x-auto">
+      <button data-tab="tabla" class="tab-btn active shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5">
+        <i data-lucide="table-2" class="w-4 h-4"></i>
+        <span>Tabla de jugadores</span>
+      </button>
+      <button data-tab="partidos" class="tab-btn shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5">
+        <i data-lucide="history" class="w-4 h-4"></i>
+        <span>Historial de partidos</span>
+        <span id="tabMatchCount" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-slate-200 tabular-nums">0</span>
+      </button>
+      <button data-tab="graficos" class="tab-btn shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        <span>Gráficos y rachas</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: TABLA DE JUGADORES -->
+    <main id="tab-tabla" class="animate-fade">
+      <div class="rounded-2xl bg-pitch-900/90 border border-white/10 shadow-xl shadow-black/25 overflow-hidden">
+        <!-- Toolbar -->
+        <div class="p-4 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-sm">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input
+              id="searchPlayerInput"
+              type="text"
+              placeholder="Buscar jugador..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl bg-pitch-950 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/60"
+            />
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs text-slate-400 hidden sm:inline">Ordenar por:</span>
+            <select id="sortSelect" class="px-3 py-2 rounded-xl bg-pitch-950 border border-white/10 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500/60">
+              <option value="goals-desc">Más goles</option>
+              <option value="mvp-desc">Más figuras (MVP)</option>
+              <option value="wins-desc">Más ganados</option>
+              <option value="winrate-desc">Mejor % victorias</option>
+              <option value="played-desc">Más partidos jugados</option>
+              <option value="gpm-desc">Mejor promedio gol/PJ</option>
+              <option value="losses-desc">Más perdidos</option>
+              <option value="name-asc">Nombre (A-Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Hint -->
+        <div class="px-4 py-2 bg-pitch-950/60 border-b border-white/5 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span class="admin-only flex items-center gap-1.5">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-emerald-400"></i>
+            Usá <strong class="text-slate-200">− / +</strong> o hacé clic en cualquier número para editarlo. Tocá el avatar o lápiz para cargar la foto del jugador.
+          </span>
+          <span class="readonly-only flex items-center gap-1.5 text-sky-300/90">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            Vista pública de solo lectura. Podés buscar, ordenar columnas, ver el historial y explorar los gráficos.
+          </span>
+          <span id="saveStatus" class="admin-only hidden sm:inline-flex items-center gap-1 text-emerald-400/90">
+            <i data-lucide="check-circle-2" class="w-3 h-3"></i> Guardado automático
+          </span>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-white/10 text-[11px] uppercase tracking-wider text-slate-400 bg-pitch-950/40">
+                <th class="py-3 pl-4 pr-2 w-10 text-center">#</th>
+                <th class="py-3 px-3 th-sort" data-sort="name">Jugador</th>
+                <th class="py-3 px-2 text-center th-sort" data-sort="played" title="Partidos Jugados (PG + PP)">PJ</th>
+                <th class="py-3 px-2 text-center th-sort text-emerald-400/90" data-sort="wins" title="Partidos Ganados">Ganados</th>
+                <th class="py-3 px-2 text-center th-sort text-rose-400/90" data-sort="losses" title="Partidos Perdidos">Perdidos</th>
+                <th class="py-3 px-2 text-center th-sort" data-sort="winrate" title="Porcentaje de victorias">% Vic</th>
+                <th class="py-3 px-2 text-center th-sort text-sky-400/90" data-sort="goals" title="Goles anotados">Goles</th>
+                <th class="py-3 px-2 text-center th-sort" data-sort="gpm" title="Promedio de goles por partido">G/PJ</th>
+                <th class="py-3 px-2 text-center th-sort text-amber-400/90" data-sort="mvp" title="Jugador del partido (Figura)">Figura</th>
+                <th class="admin-only py-3 pl-2 pr-4 text-right w-24">Editar</th>
+              </tr>
+            </thead>
+            <tbody id="playersTableBody" class="divide-y divide-white/5 text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyPlayersState" class="hidden py-14 px-4 text-center">
+          <div class="w-14 h-14 rounded-2xl bg-pitch-800 border border-white/10 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="user-plus" class="w-7 h-7 text-slate-400"></i>
+          </div>
+          <h3 class="text-base font-bold text-white">Todavía no hay jugadores</h3>
+          <p class="text-sm text-slate-400 mt-1 max-w-sm mx-auto">Agregá a tus amigos para empezar a llevar los goles, partidos ganados/perdidos y figuras.</p>
+          <div class="flex items-center justify-center gap-2 mt-4 flex-wrap">
+            <button id="emptyAddPlayerBtn" class="admin-only inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Agregar primer jugador
+            </button>
+            <button id="emptyLoadDemoBtn" class="admin-only inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pitch-800 hover:bg-pitch-700 text-slate-200 border border-white/10 text-sm font-medium transition">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i> Cargar ejemplo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini summary card on bottom -->
+      <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-pitch-900/70 border border-white/10 p-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-400">Mejor efectividad (min. 3 PJ)</div>
+            <div id="cardBestWinrate" class="text-base font-bold text-white mt-0.5">—</div>
+          </div>
+          <div id="cardBestWinrateVal" class="text-lg font-extrabold text-emerald-400 tabular-nums">—</div>
+        </div>
+        <div class="rounded-2xl bg-pitch-900/70 border border-white/10 p-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-400">Mejor promedio de gol (min. 3 PJ)</div>
+            <div id="cardBestGpm" class="text-base font-bold text-white mt-0.5">—</div>
+          </div>
+          <div id="cardBestGpmVal" class="text-lg font-extrabold text-sky-400 tabular-nums">—</div>
+        </div>
+        <div class="rounded-2xl bg-pitch-900/70 border border-white/10 p-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-400">Más partidos jugados</div>
+            <div id="cardIronman" class="text-base font-bold text-white mt-0.5">—</div>
+          </div>
+          <div id="cardIronmanVal" class="text-lg font-extrabold text-slate-200 tabular-nums">—</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 2: HISTORIAL DE PARTIDOS -->
+    <section id="tab-partidos" class="hidden animate-fade">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">Partidos registrados</h2>
+          <p class="text-xs text-slate-400">Al registrar un partido, se suman automáticamente los goles, ganados, perdidos y figura a la tabla.</p>
+        </div>
+        <button id="historyNewMatchBtn" class="admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Nuevo partido</span>
+        </button>
+      </div>
+
+      <div id="matchesList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+
+      <div id="emptyMatchesState" class="hidden rounded-2xl bg-pitch-900/90 border border-white/10 py-14 px-4 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-pitch-800 border border-white/10 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="calendar-plus" class="w-7 h-7 text-slate-400"></i>
+        </div>
+        <h3 class="text-base font-bold text-white">No hay partidos en el historial</h3>
+        <p class="text-sm text-slate-400 mt-1 max-w-md mx-auto">Registrá una fecha eligiendo quién ganó, quién perdió, los goles y la figura, y todo se actualiza solo.</p>
+        <button id="emptyNewMatchBtn" class="admin-only mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> Registrar primer partido
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 3: GRAFICOS -->
+    <section id="tab-graficos" class="hidden animate-fade">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+        <div class="rounded-2xl bg-pitch-900/90 border border-white/10 p-5 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-white">Tabla de goleadores</h3>
+              <p class="text-xs text-slate-400">Top jugadores por cantidad de goles</p>
+            </div>
+            <i data-lucide="flame" class="w-4 h-4 text-sky-400"></i>
+          </div>
+          <div class="relative h-72">
+            <canvas id="goalsChart"></canvas>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-pitch-900/90 border border-white/10 p-5 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-white">Ranking de Figuras (MVP)</h3>
+              <p class="text-xs text-slate-400">Veces elegido jugador del partido</p>
+            </div>
+            <i data-lucide="star" class="w-4 h-4 text-amber-400"></i>
+          </div>
+          <div class="relative h-72">
+            <canvas id="mvpChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-pitch-900/90 border border-white/10 p-5 shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">Partidos Ganados vs. Perdidos</h3>
+            <p class="text-xs text-slate-400">Comparativa de resultados por jugador</p>
+          </div>
+          <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div class="relative h-80">
+          <canvas id="wlChart"></canvas>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: Agregar / Editar Jugador -->
+  <div id="playerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-pitch-900 border border-white/15 shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <h3 id="playerModalTitle" class="text-base font-bold text-white">Agregar jugador</h3>
+        <button data-close-modal="playerModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="playerForm" class="p-5 space-y-4">
+        <input id="playerIdInput" type="hidden" />
+        <input id="playerPhotoData" type="hidden" />
+        <div class="flex items-center gap-4 p-3 rounded-xl bg-pitch-950/70 border border-white/10">
+          <div id="playerPhotoPreview" class="w-16 h-16 rounded-full bg-pitch-800 border border-white/15 flex items-center justify-center overflow-hidden shrink-0 text-slate-300 font-bold text-lg">
+            <i data-lucide="user" class="w-7 h-7 text-slate-500"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-xs font-semibold text-slate-200">Foto del jugador (opcional)</div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Se recorta cuadrada y se comprime automático para guardarse sin ocupar espacio.</p>
+            <div class="flex items-center gap-2 mt-2 flex-wrap">
+              <button type="button" id="triggerPhotoUploadBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-pitch-800 hover:bg-pitch-700 text-slate-100 border border-white/10 text-xs font-medium transition">
+                <i data-lucide="camera" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Subir foto</span>
+              </button>
+              <button type="button" id="removePhotoBtn" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-300 hover:bg-rose-500/10 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Quitar</span>
+              </button>
+              <input id="playerPhotoInput" type="file" accept="image/*" class="hidden" />
+            </div>
+          </div>
+        </div>
+        <div>
+          <label for="playerNameInput" class="block text-xs font-medium text-slate-300 mb-1">Nombre o apodo *</label>
+          <input
+            id="playerNameInput"
+            type="text"
+            required
+            maxlength="32"
+            placeholder="Ej: Martín, El Zurdo, Fede..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+        <div>
+          <label for="playerPosInput" class="block text-xs font-medium text-slate-300 mb-1">Posición (opcional)</label>
+          <select id="playerPosInput" class="w-full px-3.5 py-2.5 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white focus:outline-none focus:border-emerald-500">
+            <option value="">Sin definir</option>
+            <option value="Arquero">Arquero</option>
+            <option value="Defensor">Defensor</option>
+            <option value="Mediocampista">Mediocampista</option>
+            <option value="Delantero">Delantero</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label for="playerWinsInput" class="block text-xs font-medium text-emerald-300 mb-1">Partidos ganados</label>
+            <input id="playerWinsInput" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white tabular-nums focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="playerLossesInput" class="block text-xs font-medium text-rose-300 mb-1">Partidos perdidos</label>
+            <input id="playerLossesInput" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white tabular-nums focus:outline-none focus:border-rose-500" />
+          </div>
+          <div>
+            <label for="playerGoalsInput" class="block text-xs font-medium text-sky-300 mb-1">Goles</label>
+            <input id="playerGoalsInput" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white tabular-nums focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="playerMvpInput" class="block text-xs font-medium text-amber-300 mb-1">Veces figura (MVP)</label>
+            <input id="playerMvpInput" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white tabular-nums focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-500">Partidos jugados se calcula solo sumando Ganados + Perdidos.</p>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+          <button type="button" data-close-modal="playerModal" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/10 transition">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition">Guardar jugador</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Registrar Partido -->
+  <div id="matchModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-pitch-900 border border-white/15 shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-white">Registrar partido</h3>
+          <p class="text-xs text-slate-400">Marcá quién ganó, quién perdió, los goles y la figura. La tabla se actualiza sola.</p>
+        </div>
+        <button data-close-modal="matchModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="matchForm" class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="matchDateInput" class="block text-xs font-medium text-slate-300 mb-1">Fecha</label>
+            <input id="matchDateInput" type="date" required class="w-full px-3 py-2 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="matchNoteInput" class="block text-xs font-medium text-slate-300 mb-1">Título o cancha (opcional)</label>
+            <input id="matchNoteInput" type="text" maxlength="50" placeholder="Ej: Miércoles noche — Cancha 3" class="w-full px-3 py-2 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-pitch-950/70 border border-white/10 overflow-hidden">
+          <div class="px-3.5 py-2.5 border-b border-white/10 flex items-center justify-between text-xs text-slate-400">
+            <span class="font-semibold text-slate-200">Jugadores del partido</span>
+            <span id="matchSummaryPreview" class="tabular-nums">Ganaron: 0 · Perdieron: 0 · Goles: 0</span>
+          </div>
+          <div id="matchPlayersList" class="divide-y divide-white/5 max-h-72 overflow-y-auto"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="matchMvpSelect" class="block text-xs font-medium text-amber-300 mb-1">⭐ Figura del partido (MVP)</label>
+            <select id="matchMvpSelect" class="w-full px-3 py-2 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-500">
+              <option value="">Ninguno / Sin elegir</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <div class="w-full px-3 py-2 rounded-xl bg-pitch-950/60 border border-white/10 text-xs text-slate-400 flex items-center justify-between">
+              <span>Marcador (por goles):</span>
+              <span id="matchScorePreview" class="font-bold text-white tabular-nums">0 - 0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+          <button type="button" data-close-modal="matchModal" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/10 transition">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition">Guardar partido</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Editar Título -->
+  <div id="titleModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-pitch-900 border border-white/15 shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Nombre del grupo</h3>
+        <button data-close-modal="titleModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="titleForm" class="p-5 space-y-4">
+        <input id="titleInput" type="text" required maxlength="40" class="w-full px-3.5 py-2.5 rounded-xl bg-pitch-950 border border-white/15 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" data-close-modal="titleModal" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/10 transition">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmación genérica -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-pitch-900 border border-white/15 shadow-2xl overflow-hidden animate-fade">
+      <div class="p-5">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-400"></i>
+          </div>
+          <div>
+            <h3 id="confirmTitle" class="text-base font-bold text-white">¿Confirmar acción?</h3>
+            <p id="confirmMessage" class="text-sm text-slate-400 mt-1"></p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 mt-5">
+          <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/10 transition">Cancelar</button>
+          <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-sm font-bold transition">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'fulbito_stats_v1';
+
+    function uid() {
+      return 'id_' + Math.random().toString(36).slice(2, 9) + '_' + Date.now().toString(36);
+    }
+
+    function createDemoState() {
+      const p1 = { id: 'p_lucas', name: 'Lucas', pos: 'Delantero', wins: 6, losses: 2, goals: 11, mvp: 3 };
+      const p2 = { id: 'p_mati', name: 'Matías', pos: 'Mediocampista', wins: 5, losses: 3, goals: 7, mvp: 2 };
+      const p3 = { id: 'p_nico', name: 'Nicolás', pos: 'Defensor', wins: 5, losses: 3, goals: 3, mvp: 1 };
+      const p4 = { id: 'p_tomi', name: 'Tomás', pos: 'Arquero', wins: 4, losses: 4, goals: 0, mvp: 2 };
+      const p5 = { id: 'p_santi', name: 'Santi', pos: 'Delantero', wins: 3, losses: 5, goals: 8, mvp: 1 };
+      const p6 = { id: 'p_fede', name: 'Fede', pos: 'Mediocampista', wins: 3, losses: 5, goals: 4, mvp: 0 };
+      const p7 = { id: 'p_juani', name: 'Juani', pos: 'Defensor', wins: 4, losses: 4, goals: 2, mvp: 1 };
+      const p8 = { id: 'p_rama', name: 'Rama', pos: 'Delantero', wins: 2, losses: 6, goals: 5, mvp: 0 };
+
+      return {
+        groupTitle: 'Fulbito entre Amigos',
+        isDemo: true,
+        players: [p1, p2, p3, p4, p5, p6, p7, p8],
+        matches: [
+          {
+            id: 'm_demo_1',
+            date: '2026-12-16',
+            note: 'Miércoles noche — Cancha 2',
+            mvpId: p1.id,
+            entries: [
+              { playerId: p1.id, result: 'win', goals: 3 },
+              { playerId: p2.id, result: 'win', goals: 1 },
+              { playerId: p3.id, result: 'win', goals: 1 },
+              { playerId: p4.id, result: 'win', goals: 0 },
+              { playerId: p5.id, result: 'loss', goals: 2 },
+              { playerId: p6.id, result: 'loss', goals: 1 },
+              { playerId: p7.id, result: 'loss', goals: 0 },
+              { playerId: p8.id, result: 'loss', goals: 0 },
+            ]
+          },
+          {
+            id: 'm_demo_2',
+            date: '2026-12-09',
+            note: 'Revancha del miércoles',
+            mvpId: p4.id,
+            entries: [
+              { playerId: p5.id, result: 'win', goals: 2 },
+              { playerId: p6.id, result: 'win', goals: 1 },
+              { playerId: p7.id, result: 'win', goals: 1 },
+              { playerId: p4.id, result: 'win', goals: 0 },
+              { playerId: p1.id, result: 'loss', goals: 2 },
+              { playerId: p2.id, result: 'loss', goals: 1 },
+              { playerId: p3.id, result: 'loss', goals: 0 },
+              { playerId: p8.id, result: 'loss', goals: 0 },
+            ]
+          }
+        ]
+      };
+    }
+
+    let state = {
+      groupTitle: 'Fulbito entre Amigos',
+      isDemo: false,
+      players: [],
+      matches: []
+    };
+
+    let currentTab = 'tabla';
+    let sortKey = 'goals';
+    let sortDir = 'desc';
+    let searchQuery = '';
+    let pendingConfirmCallback = null;
+    let isReadOnly = false;
+    let isHardLocked = false;
+
+    let goalsChartInstance = null;
+    let mvpChartInstance = null;
+    let wlChartInstance = null;
+
+    const AVATAR_COLORS = [
+      'from-emerald-500 to-teal-700',
+      'from-sky-500 to-indigo-700',
+      'from-amber-500 to-orange-700',
+      'from-rose-500 to-pink-700',
+      'from-violet-500 to-purple-700',
+      'from-cyan-500 to-blue-700',
+      'from-lime-500 to-emerald-700',
+    ];
+
+    function getPlayerInitials(name) {
+      const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return '?';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function getAvatarGradient(name) {
+      let hash = 0;
+      const str = String(name || '');
+      for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+      return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+    }
+
+    function getAvatarHtml(player, sizeClass = 'w-9 h-9 text-xs') {
+      if (!player) return '';
+      if (player.photo && player.photo.startsWith('data:image/')) {
+        return `<img src="${player.photo}" alt="${escapeHtml(player.name)}" class="${sizeClass} rounded-full object-cover border border-white/15 shrink-0 bg-pitch-800" />`;
+      }
+      const grad = getAvatarGradient(player.name);
+      const initials = escapeHtml(getPlayerInitials(player.name));
+      return `<span class="${sizeClass} rounded-full bg-gradient-to-br ${grad} border border-white/15 flex items-center justify-center font-bold text-white shrink-0 select-none">${initials}</span>`;
+    }
+
+    function compressImageToDataUrl(file, size = 160, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Imagen no válida'));
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function encodeStateForHash(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeStateFromHash(b64) {
+      let padded = b64.replace(/-/g, '+').replace(/_/g, '/');
+      while (padded.length % 4) padded += '=';
+      const bin = atob(padded);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const json = new TextDecoder().decode(bytes);
+      return JSON.parse(json);
+    }
+
+    function loadState() {
+      // 1. Snapshot embebido en archivo público de solo lectura
+      if (window.__READ_ONLY_SNAPSHOT__ && Array.isArray(window.__READ_ONLY_SNAPSHOT__.players)) {
+        const snap = window.__READ_ONLY_SNAPSHOT__;
+        state = {
+          groupTitle: snap.groupTitle || 'Fulbito entre Amigos',
+          isDemo: false,
+          players: snap.players.map(normalizePlayer),
+          matches: Array.isArray(snap.matches) ? snap.matches : []
+        };
+        isReadOnly = true;
+        isHardLocked = true;
+        return;
+      }
+
+      // 2. Link con datos en hash #view=...
+      if (window.location.hash && window.location.hash.startsWith('#view=')) {
+        try {
+          const parsed = decodeStateFromHash(window.location.hash.slice(6));
+          if (parsed && Array.isArray(parsed.players)) {
+            state = {
+              groupTitle: parsed.groupTitle || 'Fulbito entre Amigos',
+              isDemo: false,
+              players: parsed.players.map(normalizePlayer),
+              matches: Array.isArray(parsed.matches) ? parsed.matches : []
+            };
+            isReadOnly = true;
+            isHardLocked = true;
+            return;
+          }
+        } catch (err) {
+          console.warn('No se pudo leer el link de solo lectura:', err);
+        }
+      }
+
+      // 3. Estado editable local
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.players)) {
+            state = {
+              groupTitle: parsed.groupTitle || 'Fulbito entre Amigos',
+              isDemo: Boolean(parsed.isDemo),
+              players: parsed.players.map(normalizePlayer),
+              matches: Array.isArray(parsed.matches) ? parsed.matches : []
+            };
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('No se pudo leer localStorage:', err);
+      }
+      state = createDemoState();
+    }
+
+    function normalizePlayer(p) {
+      return {
+        id: p.id || uid(),
+        name: String(p.name || 'Jugador').trim(),
+        pos: p.pos ? String(p.pos) : '',
+        photo: (typeof p.photo === 'string' && p.photo.startsWith('data:image/')) ? p.photo : '',
+        wins: Math.max(0, parseInt(p.wins, 10) || 0),
+        losses: Math.max(0, parseInt(p.losses, 10) || 0),
+        goals: Math.max(0, parseInt(p.goals, 10) || 0),
+        mvp: Math.max(0, parseInt(p.mvp, 10) || 0),
+      };
+    }
+
+    function saveState() {
+      if (isReadOnly) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.warn('No se pudo guardar en localStorage:', err);
+        showToast('Espacio local lleno. Intentá usar menos o más chicas las fotos.', 'warning');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-pitch-850 border-emerald-500/40 text-emerald-200',
+        info: 'bg-pitch-850 border-sky-500/40 text-sky-200',
+        warning: 'bg-pitch-850 border-amber-500/40 text-amber-200',
+        error: 'bg-pitch-850 border-rose-500/40 text-rose-200',
+      };
+      const icons = {
+        success: 'check-circle-2',
+        info: 'info',
+        warning: 'alert-circle',
+        error: 'x-circle',
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium ${colors[type] || colors.success}`;
+      el.innerHTML = `<i data-lucide="${icons[type] || 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons({ nodes: [el] });
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openConfirm(title, message, onConfirm, confirmLabel = 'Confirmar') {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      document.getElementById('confirmOkBtn').textContent = confirmLabel;
+      pendingConfirmCallback = onConfirm;
+      openModal('confirmModal');
+    }
+
+    function getDerived(player) {
+      const played = player.wins + player.losses;
+      const winrate = played > 0 ? (player.wins / played) * 100 : 0;
+      const gpm = played > 0 ? player.goals / played : 0;
+      return { played, winrate, gpm };
+    }
+
+    function getSortedPlayers() {
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = state.players.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || (p.pos && p.pos.toLowerCase().includes(q))
+      );
+
+      filtered.sort((a, b) => {
+        const da = getDerived(a);
+        const db = getDerived(b);
+        let cmp = 0;
+        switch (sortKey) {
+          case 'name': cmp = a.name.localeCompare(b.name, 'es'); break;
+          case 'played': cmp = da.played - db.played; break;
+          case 'wins': cmp = a.wins - b.wins; break;
+          case 'losses': cmp = a.losses - b.losses; break;
+          case 'winrate': cmp = da.winrate - db.winrate || da.played - db.played; break;
+          case 'goals': cmp = a.goals - b.goals; break;
+          case 'gpm': cmp = da.gpm - db.gpm || a.goals - b.goals; break;
+          case 'mvp': cmp = a.mvp - b.mvp; break;
+          default: cmp = a.goals - b.goals;
+        }
+        if (cmp === 0) cmp = a.name.localeCompare(b.name, 'es');
+        return sortDir === 'asc' ? cmp : -cmp;
+      });
+
+      return filtered;
+    }
+
+    function renderAll() {
+      document.body.classList.toggle('readonly-mode', isReadOnly);
+      document.getElementById('exitPreviewBtn').classList.toggle('hidden', !(isReadOnly && !isHardLocked));
+      document.getElementById('groupTitle').textContent = state.groupTitle;
+      document.getElementById('demoBadge').classList.toggle('hidden', !state.isDemo || isReadOnly);
+      document.getElementById('demoBanner').classList.toggle('hidden', !state.isDemo || isReadOnly);
+      document.getElementById('tabMatchCount').textContent = state.matches.length;
+
+      renderKpis();
+      renderPlayersTable();
+      renderMatchesList();
+      if (currentTab === 'graficos') renderCharts();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderKpis() {
+      const players = state.players;
+      const totalGoals = players.reduce((s, p) => s + p.goals, 0);
+      const avgGoals = players.length > 0 ? totalGoals / players.length : 0;
+
+      document.getElementById('kpiPlayers').textContent = players.length;
+      document.getElementById('kpiMatches').textContent = state.matches.length;
+      document.getElementById('kpiMatchesSub').textContent = state.matches.length === 1 ? 'Partido guardado' : 'Partidos guardados';
+      document.getElementById('kpiGoals').textContent = totalGoals;
+      document.getElementById('kpiGoalsAvg').textContent = `${avgGoals.toFixed(1)} por jugador`;
+
+      const topScorer = [...players].sort((a, b) => b.goals - a.goals)[0];
+      if (topScorer && topScorer.goals > 0) {
+        document.getElementById('kpiTopScorerAvatar').innerHTML = getAvatarHtml(topScorer, 'w-7 h-7 text-[10px]');
+        document.getElementById('kpiTopScorer').textContent = topScorer.name;
+        document.getElementById('kpiTopScorerSub').textContent = `${topScorer.goals} ${topScorer.goals === 1 ? 'gol' : 'goles'}`;
+      } else {
+        document.getElementById('kpiTopScorerAvatar').innerHTML = '';
+        document.getElementById('kpiTopScorer').textContent = '—';
+        document.getElementById('kpiTopScorerSub').textContent = 'Sin goles aún';
+      }
+
+      const topMvp = [...players].sort((a, b) => b.mvp - a.mvp)[0];
+      if (topMvp && topMvp.mvp > 0) {
+        document.getElementById('kpiTopMvpAvatar').innerHTML = getAvatarHtml(topMvp, 'w-7 h-7 text-[10px]');
+        document.getElementById('kpiTopMvp').textContent = topMvp.name;
+        document.getElementById('kpiTopMvpSub').textContent = `${topMvp.mvp} ${topMvp.mvp === 1 ? 'vez figura' : 'veces figura'}`;
+      } else {
+        document.getElementById('kpiTopMvpAvatar').innerHTML = '';
+        document.getElementById('kpiTopMvp').textContent = '—';
+        document.getElementById('kpiTopMvpSub').textContent = 'Sin figuras aún';
+      }
+
+      // Highlight cards (min 3 PJ)
+      const eligible = players.filter(p => getDerived(p).played >= 3);
+      const bestWr = [...eligible].sort((a, b) => getDerived(b).winrate - getDerived(a).winrate)[0];
+      document.getElementById('cardBestWinrate').textContent = bestWr ? bestWr.name : '—';
+      document.getElementById('cardBestWinrateVal').textContent = bestWr ? `${Math.round(getDerived(bestWr).winrate)}%` : '—';
+
+      const bestGpm = [...eligible].sort((a, b) => getDerived(b).gpm - getDerived(a).gpm)[0];
+      document.getElementById('cardBestGpm').textContent = bestGpm ? bestGpm.name : '—';
+      document.getElementById('cardBestGpmVal').textContent = bestGpm ? `${getDerived(bestGpm).gpm.toFixed(2)}` : '—';
+
+      const ironman = [...players].sort((a, b) => getDerived(b).played - getDerived(a).played)[0];
+      if (ironman && getDerived(ironman).played > 0) {
+        document.getElementById('cardIronman').textContent = ironman.name;
+        document.getElementById('cardIronmanVal').textContent = `${getDerived(ironman).played} PJ`;
+      } else {
+        document.getElementById('cardIronman').textContent = '—';
+        document.getElementById('cardIronmanVal').textContent = '—';
+      }
+    }
+
+    function renderPlayersTable() {
+      const tbody = document.getElementById('playersTableBody');
+      const emptyState = document.getElementById('emptyPlayersState');
+      const rows = getSortedPlayers();
+
+      if (state.players.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-sm text-slate-400">No se encontraron jugadores con "${escapeHtml(searchQuery)}".</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((p, idx) => {
+        const d = getDerived(p);
+        const rankBadge = idx === 0
+          ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">1</span>`
+          : idx === 1
+          ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-300/15 text-slate-200 font-bold text-xs">2</span>`
+          : idx === 2
+          ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-orange-700/25 text-orange-300 font-bold text-xs">3</span>`
+          : `<span class="text-slate-500 text-xs tabular-nums">${idx + 1}</span>`;
+
+        const wrColor = d.played === 0
+          ? 'text-slate-500'
+          : d.winrate >= 60
+          ? 'text-emerald-400'
+          : d.winrate >= 40
+          ? 'text-amber-300'
+          : 'text-rose-400';
+
+        const posBadge = p.pos
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400 border border-white/5">${escapeHtml(p.pos)}</span>`
+          : '';
+
+        const statCell = (field, value, colorClass, label) => {
+          if (isReadOnly) {
+            return `<span class="font-bold ${colorClass} tabular-nums">${value}</span>`;
+          }
+          return `
+            <div class="inline-flex items-center gap-1">
+              <button class="stat-btn" data-action="dec" data-field="${field}" title="Restar ${label}">−</button>
+              <input class="inline-num-input ${colorClass} font-bold" type="number" min="0" value="${value}" data-field="${field}" aria-label="${label} de ${escapeHtml(p.name)}" />
+              <button class="stat-btn" data-action="inc" data-field="${field}" title="Sumar ${label}">+</button>
+            </div>
+          `;
+        };
+
+        const avatarEl = isReadOnly
+          ? getAvatarHtml(p, 'w-9 h-9 text-xs')
+          : `<button type="button" data-action="edit" title="Editar jugador / cambiar foto" class="rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-400 hover:scale-105 transition">${getAvatarHtml(p, 'w-9 h-9 text-xs')}</button>`;
+
+        return `
+          <tr class="hover:bg-white/[0.03] transition group" data-player-id="${escapeHtml(p.id)}">
+            <td class="py-3 pl-4 pr-2 text-center">${rankBadge}</td>
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2.5">
+                ${avatarEl}
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <span class="font-semibold text-white">${escapeHtml(p.name)}</span>
+                  ${posBadge}
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-2 text-center font-bold text-slate-200 tabular-nums">${d.played}</td>
+            <td class="py-3 px-2 text-center whitespace-nowrap">${statCell('wins', p.wins, 'text-emerald-300', 'ganado')}</td>
+            <td class="py-3 px-2 text-center whitespace-nowrap">${statCell('losses', p.losses, 'text-rose-300', 'perdido')}</td>
+            <td class="py-3 px-2 text-center font-semibold tabular-nums ${wrColor}">${d.played > 0 ? Math.round(d.winrate) + '%' : '—'}</td>
+            <td class="py-3 px-2 text-center whitespace-nowrap">${statCell('goals', p.goals, 'text-sky-300', 'gol')}</td>
+            <td class="py-3 px-2 text-center text-slate-300 tabular-nums text-xs">${d.played > 0 ? d.gpm.toFixed(2) : '—'}</td>
+            <td class="py-3 px-2 text-center whitespace-nowrap">${statCell('mvp', p.mvp, 'text-amber-300', 'figura')}</td>
+            <td class="admin-only py-3 pl-2 pr-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition" data-action="edit" title="Editar jugador y foto">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition" data-action="delete" title="Eliminar jugador">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function formatDateAr(iso) {
+      if (!iso) return 'Sin fecha';
+      const parts = iso.split('-');
+      if (parts.length !== 3) return iso;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function getPlayerName(id) {
+      const p = state.players.find(pl => pl.id === id);
+      return p ? p.name : 'Jugador eliminado';
+    }
+
+    function renderMatchesList() {
+      const container = document.getElementById('matchesList');
+      const empty = document.getElementById('emptyMatchesState');
+
+      if (!state.matches || state.matches.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const sorted = [...state.matches].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      container.innerHTML = sorted.map(m => {
+        const winners = m.entries.filter(e => e.result === 'win');
+        const losers = m.entries.filter(e => e.result === 'loss');
+        const winGoals = winners.reduce((s, e) => s + (e.goals || 0), 0);
+        const lossGoals = losers.reduce((s, e) => s + (e.goals || 0), 0);
+        const mvpName = m.mvpId ? getPlayerName(m.mvpId) : null;
+
+        const renderSide = (list, sideColor) => list.map(e => {
+          const pl = state.players.find(x => x.id === e.playerId);
+          const avatar = pl ? getAvatarHtml(pl, 'w-5 h-5 text-[9px]') : '';
+          const g = e.goals || 0;
+          const badge = g > 0 ? `<span class="text-[11px] font-bold ${sideColor} tabular-nums">⚽ ${g}</span>` : '';
+          return `<span class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-pitch-950 border border-white/10 text-xs text-slate-200">${avatar}<span>${escapeHtml(getPlayerName(e.playerId))}</span>${badge}</span>`;
+        }).join('') || `<span class="text-xs text-slate-500">Sin jugadores</span>`;
+
+        return `
+          <div class="rounded-2xl bg-pitch-900/90 border border-white/10 p-4 shadow-lg flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-white/10 text-slate-200 tabular-nums">${formatDateAr(m.date)}</span>
+                  ${mvpName ? `<span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">⭐ Figura: ${escapeHtml(mvpName)}</span>` : ''}
+                </div>
+                ${m.note ? `<h3 class="text-sm font-bold text-white mt-1.5">${escapeHtml(m.note)}</h3>` : ''}
+              </div>
+              <button class="admin-only p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0" data-delete-match="${escapeHtml(m.id)}" title="Eliminar partido y revertir stats">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+              <div>
+                <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
+                  <span>Ganadores</span>
+                  <span class="tabular-nums text-sm">${winGoals}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">${renderSide(winners, 'text-emerald-400')}</div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-1.5">
+                  <span>Perdedores</span>
+                  <span class="tabular-nums text-sm">${lossGoals}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">${renderSide(losers, 'text-rose-400')}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') return;
+      const commonGrid = { color: 'rgba(255,255,255,0.06)' };
+      const commonTick = { color: '#94a3b8', font: { family: 'Inter', size: 11 } };
+
+      // Goals chart
+      const byGoals = [...state.players].sort((a, b) => b.goals - a.goals).slice(0, 10);
+      const goalsCtx = document.getElementById('goalsChart').getContext('2d');
+      if (goalsChartInstance) goalsChartInstance.destroy();
+      goalsChartInstance = new Chart(goalsCtx, {
+        type: 'bar',
+        data: {
+          labels: byGoals.map(p => p.name),
+          datasets: [{
+            label: 'Goles',
+            data: byGoals.map(p => p.goals),
+            backgroundColor: 'rgba(56, 189, 248, 0.78)',
+            borderColor: 'rgba(56, 189, 248, 1)',
+            borderWidth: 1,
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, ticks: { ...commonTick, precision: 0 }, grid: commonGrid },
+            y: { ticks: { ...commonTick, color: '#e2e8f0' }, grid: { display: false } }
+          }
+        }
+      });
+
+      // MVP chart
+      const byMvp = [...state.players].sort((a, b) => b.mvp - a.mvp).slice(0, 10);
+      const mvpCtx = document.getElementById('mvpChart').getContext('2d');
+      if (mvpChartInstance) mvpChartInstance.destroy();
+      mvpChartInstance = new Chart(mvpCtx, {
+        type: 'bar',
+        data: {
+          labels: byMvp.map(p => p.name),
+          datasets: [{
+            label: 'Figuras (MVP)',
+            data: byMvp.map(p => p.mvp),
+            backgroundColor: 'rgba(245, 158, 11, 0.78)',
+            borderColor: 'rgba(245, 158, 11, 1)',
+            borderWidth: 1,
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { ...commonTick, precision: 0 }, grid: commonGrid },
+            x: { ticks: { ...commonTick, color: '#e2e8f0' }, grid: { display: false } }
+          }
+        }
+      });
+
+      // Wins vs Losses
+      const byPlayed = [...state.players].sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses)).slice(0, 12);
+      const wlCtx = document.getElementById('wlChart').getContext('2d');
+      if (wlChartInstance) wlChartInstance.destroy();
+      wlChartInstance = new Chart(wlCtx, {
+        type: 'bar',
+        data: {
+          labels: byPlayed.map(p => p.name),
+          datasets: [
+            {
+              label: 'Ganados',
+              data: byPlayed.map(p => p.wins),
+              backgroundColor: 'rgba(16, 185, 129, 0.82)',
+              borderRadius: 6,
+            },
+            {
+              label: 'Perdidos',
+              data: byPlayed.map(p => p.losses),
+              backgroundColor: 'rgba(244, 63, 94, 0.78)',
+              borderRadius: 6,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#cbd5e1', font: { family: 'Inter', size: 12 } }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { ...commonTick, precision: 0 }, grid: commonGrid },
+            x: { ticks: { ...commonTick, color: '#e2e8f0' }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function updatePhotoPreview(dataUrl, name = '') {
+      const preview = document.getElementById('playerPhotoPreview');
+      const removeBtn = document.getElementById('removePhotoBtn');
+      document.getElementById('playerPhotoData').value = dataUrl || '';
+      if (dataUrl && dataUrl.startsWith('data:image/')) {
+        preview.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(name || 'Foto')}" class="w-full h-full object-cover" />`;
+        removeBtn.classList.remove('hidden');
+      } else if (name.trim()) {
+        const grad = getAvatarGradient(name);
+        preview.innerHTML = `<span class="w-full h-full bg-gradient-to-br ${grad} flex items-center justify-center font-bold text-white text-lg">${escapeHtml(getPlayerInitials(name))}</span>`;
+        removeBtn.classList.add('hidden');
+      } else {
+        preview.innerHTML = `<i data-lucide="user" class="w-7 h-7 text-slate-500"></i>`;
+        removeBtn.classList.add('hidden');
+        if (window.lucide) lucide.createIcons({ nodes: [preview] });
+      }
+    }
+
+    // Player modal helpers
+    function openAddPlayerModal() {
+      if (isReadOnly) return;
+      document.getElementById('playerModalTitle').textContent = 'Agregar jugador';
+      document.getElementById('playerIdInput').value = '';
+      document.getElementById('playerNameInput').value = '';
+      document.getElementById('playerPosInput').value = '';
+      document.getElementById('playerWinsInput').value = 0;
+      document.getElementById('playerLossesInput').value = 0;
+      document.getElementById('playerGoalsInput').value = 0;
+      document.getElementById('playerMvpInput').value = 0;
+      updatePhotoPreview('', '');
+      openModal('playerModal');
+      setTimeout(() => document.getElementById('playerNameInput').focus(), 50);
+    }
+
+    function openEditPlayerModal(id) {
+      if (isReadOnly) return;
+      const p = state.players.find(pl => pl.id === id);
+      if (!p) return;
+      document.getElementById('playerModalTitle').textContent = 'Editar jugador';
+      document.getElementById('playerIdInput').value = p.id;
+      document.getElementById('playerNameInput').value = p.name;
+      document.getElementById('playerPosInput').value = p.pos || '';
+      document.getElementById('playerWinsInput').value = p.wins;
+      document.getElementById('playerLossesInput').value = p.losses;
+      document.getElementById('playerGoalsInput').value = p.goals;
+      document.getElementById('playerMvpInput').value = p.mvp;
+      updatePhotoPreview(p.photo || '', p.name);
+      openModal('playerModal');
+      setTimeout(() => document.getElementById('playerNameInput').focus(), 50);
+    }
+
+    // Match modal helpers
+    function openNewMatchModal() {
+      if (isReadOnly) return;
+      if (state.players.length === 0) {
+        showToast('Primero agregá al menos un jugador.', 'warning');
+        openAddPlayerModal();
+        return;
+      }
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      document.getElementById('matchDateInput').value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('matchNoteInput').value = '';
+
+      const list = document.getElementById('matchPlayersList');
+      list.innerHTML = state.players
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+        .map(p => `
+          <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-white/[0.02]" data-match-player="${escapeHtml(p.id)}">
+            <span class="font-medium text-sm text-white min-w-[110px]">${escapeHtml(p.name)}</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="inline-flex rounded-lg overflow-hidden border border-white/10 text-xs font-semibold">
+                <button type="button" data-res="none" class="res-btn px-2.5 py-1 bg-white/10 text-white">No jugó</button>
+                <button type="button" data-res="win" class="res-btn px-2.5 py-1 text-slate-400 hover:text-emerald-300">Ganó</button>
+                <button type="button" data-res="loss" class="res-btn px-2.5 py-1 text-slate-400 hover:text-rose-300">Perdió</button>
+              </div>
+              <div class="inline-flex items-center gap-1 text-xs text-slate-400">
+                <span>Goles:</span>
+                <input type="number" min="0" value="0" class="match-goals-input w-12 px-2 py-1 rounded-lg bg-pitch-900 border border-white/10 text-center text-white tabular-nums focus:outline-none focus:border-sky-500" />
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+      const mvpSelect = document.getElementById('matchMvpSelect');
+      mvpSelect.innerHTML = `<option value="">Ninguno / Sin elegir</option>` +
+        state.players
+          .slice()
+          .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+          .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`)
+          .join('');
+
+      updateMatchPreview();
+      openModal('matchModal');
+    }
+
+    function updateMatchPreview() {
+      const rows = document.querySelectorAll('#matchPlayersList [data-match-player]');
+      let wins = 0, losses = 0, winGoals = 0, lossGoals = 0;
+      rows.forEach(row => {
+        const activeBtn = row.querySelector('.res-btn[data-selected="true"]');
+        const res = activeBtn ? activeBtn.dataset.res : 'none';
+        const goals = Math.max(0, parseInt(row.querySelector('.match-goals-input').value, 10) || 0);
+        if (res === 'win') { wins++; winGoals += goals; }
+        if (res === 'loss') { losses++; lossGoals += goals; }
+      });
+      document.getElementById('matchSummaryPreview').textContent = `Ganaron: ${wins} · Perdieron: ${losses} · Goles: ${winGoals + lossGoals}`;
+      document.getElementById('matchScorePreview').textContent = `${winGoals} - ${lossGoals}`;
+    }
+
+    function deleteMatch(matchId) {
+      if (isReadOnly) return;
+      const idx = state.matches.findIndex(m => m.id === matchId);
+      if (idx === -1) return;
+      const match = state.matches[idx];
+      openConfirm(
+        '¿Eliminar partido?',
+        'Se borrará del historial y se restarán esos goles, ganados, perdidos y figura de la tabla de jugadores.',
+        () => {
+          // Revert stats
+          match.entries.forEach(e => {
+            const p = state.players.find(pl => pl.id === e.playerId);
+            if (!p) return;
+            if (e.result === 'win') p.wins = Math.max(0, p.wins - 1);
+            if (e.result === 'loss') p.losses = Math.max(0, p.losses - 1);
+            p.goals = Math.max(0, p.goals - (e.goals || 0));
+          });
+          if (match.mvpId) {
+            const mvp = state.players.find(pl => pl.id === match.mvpId);
+            if (mvp) mvp.mvp = Math.max(0, mvp.mvp - 1);
+          }
+          state.matches.splice(idx, 1);
+          saveState();
+          renderAll();
+          showToast('Partido eliminado y tabla actualizada.', 'info');
+        },
+        'Eliminar'
+      );
+    }
+
+    // Export / Import / Share
+    function copyWhatsAppSummary() {
+      if (state.players.length === 0) {
+        showToast('No hay jugadores para compartir.', 'warning');
+        return;
+      }
+      const byGoals = [...state.players].sort((a, b) => b.goals - a.goals || b.mvp - a.mvp);
+      const lines = [
+        `🏆 *${state.groupTitle}*`,
+        `📊 Partidos registrados: ${state.matches.length}`,
+        '',
+        `*Pos. Jugador | PJ | PG-PP | Goles | Fig.*`,
+        ...byGoals.map((p, i) => {
+          const pj = p.wins + p.losses;
+          return `${i + 1}. ${p.name} | ${pj} PJ | ${p.wins}-${p.losses} | ${p.goals}⚽ | ${p.mvp}⭐`;
+        })
+      ];
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Resumen copiado para pegar en WhatsApp.');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Resumen copiado para pegar en WhatsApp.');
+      } catch (e) {
+        showToast('No se pudo copiar automáticamente.', 'error');
+      }
+      ta.remove();
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    }
+
+    function exportCsv() {
+      const headers = ['Jugador', 'Posicion', 'PJ', 'Ganados', 'Perdidos', '% Victorias', 'Goles', 'Goles/PJ', 'Figuras (MVP)'];
+      const rows = getSortedPlayers().map(p => {
+        const d = getDerived(p);
+        return [
+          `"${p.name.replace(/"/g, '""')}"`,
+          `"${(p.pos || '').replace(/"/g, '""')}"`,
+          d.played,
+          p.wins,
+          p.losses,
+          d.played > 0 ? Math.round(d.winrate) + '%' : '0%',
+          p.goals,
+          d.played > 0 ? d.gpm.toFixed(2) : '0.00',
+          p.mvp
+        ].join(',');
+      });
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      downloadFile('fulbito_stats.csv', csv, 'text/csv;charset=utf-8;');
+      showToast('Tabla exportada a CSV.');
+    }
+
+    function exportReadOnlyHtml() {
+      const snapshot = {
+        groupTitle: state.groupTitle,
+        isDemo: false,
+        players: state.players,
+        matches: state.matches
+      };
+      // Serialize safely so closing script tags never break the HTML
+      const safeJson = JSON.stringify(snapshot).split('<' + '/').join('<\\/');
+      const clone = document.documentElement.cloneNode(true);
+      // Remove any prior injected snapshot tag
+      const oldSnap = clone.querySelector('script[data-readonly-snapshot]');
+      if (oldSnap) oldSnap.remove();
+      const snapScript = document.createElement('script');
+      snapScript.setAttribute('data-readonly-snapshot', 'true');
+      snapScript.textContent = `window.__READ_ONLY_SNAPSHOT__ = ${safeJson};`;
+      const head = clone.querySelector('head');
+      if (head) head.insertBefore(snapScript, head.firstChild);
+      const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+      const slug = state.groupTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'fulbito';
+      downloadFile(`${slug}_publico.html`, html, 'text/html;charset=utf-8;');
+      showToast('Versión pública (.html) descargada con fotos incluidas.');
+    }
+
+    function copyReadOnlyLink() {
+      const hasPhotos = state.players.some(p => p.photo);
+      const liteState = {
+        groupTitle: state.groupTitle,
+        isDemo: false,
+        players: state.players.map(p => ({ ...p, photo: '' })),
+        matches: state.matches
+      };
+      const baseUrl = window.location.href.split('#')[0];
+      const encoded = encodeStateForHash(liteState);
+      const link = `${baseUrl}#view=${encoded}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+          showToast(hasPhotos
+            ? 'Link copiado (sin fotos por tamaño). Para incluir fotos, usá Descargar versión pública (.html).'
+            : 'Link de solo lectura copiado.',
+            hasPhotos ? 'info' : 'success'
+          );
+        }).catch(() => fallbackCopy(link));
+      } else {
+        fallbackCopy(link);
+      }
+    }
+
+    function exportJson() {
+      const payload = JSON.stringify(state, null, 2);
+      downloadFile('fulbito_respaldo.json', payload, 'application/json');
+      showToast('Respaldo JSON descargado.');
+    }
+
+    function clearAllData() {
+      openConfirm(
+        '¿Empezar en cero?',
+        'Se borrarán todos los jugadores y partidos actuales. Si querés guardarlos antes, usá Exportar respaldo (JSON).',
+        () => {
+          state = {
+            groupTitle: state.groupTitle,
+            isDemo: false,
+            players: [],
+            matches: []
+          };
+          saveState();
+          renderAll();
+          showToast('Tabla reiniciada. ¡Agregá a tus amigos!', 'info');
+        },
+        'Borrar todo'
+      );
+    }
+
+    // Event bindings
+    function bindEvents() {
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentTab = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('tab-tabla').classList.toggle('hidden', currentTab !== 'tabla');
+          document.getElementById('tab-partidos').classList.toggle('hidden', currentTab !== 'partidos');
+          document.getElementById('tab-graficos').classList.toggle('hidden', currentTab !== 'graficos');
+          if (currentTab === 'graficos') renderCharts();
+        });
+      });
+
+      // Modals close
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+      ['playerModal', 'matchModal', 'titleModal', 'confirmModal'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('click', (e) => {
+          if (e.target === el) closeModal(id);
+        });
+      });
+
+      // Confirm modal
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+        pendingConfirmCallback = null;
+        closeModal('confirmModal');
+      });
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const cb = pendingConfirmCallback;
+        pendingConfirmCallback = null;
+        closeModal('confirmModal');
+        if (cb) cb();
+      });
+
+      // Top buttons
+      document.getElementById('openAddPlayerBtn').addEventListener('click', openAddPlayerModal);
+      document.getElementById('emptyAddPlayerBtn').addEventListener('click', openAddPlayerModal);
+      document.getElementById('openNewMatchBtn').addEventListener('click', openNewMatchModal);
+      document.getElementById('historyNewMatchBtn').addEventListener('click', openNewMatchModal);
+      document.getElementById('emptyNewMatchBtn').addEventListener('click', openNewMatchModal);
+
+      // Edit title
+      document.getElementById('editTitleBtn').addEventListener('click', () => {
+        document.getElementById('titleInput').value = state.groupTitle;
+        openModal('titleModal');
+        setTimeout(() => document.getElementById('titleInput').focus(), 50);
+      });
+      document.getElementById('titleForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('titleInput').value.trim();
+        if (val) {
+          state.groupTitle = val;
+          saveState();
+          renderAll();
+          showToast('Nombre actualizado.');
+        }
+        closeModal('titleModal');
+      });
+
+      // More menu
+      const moreBtn = document.getElementById('moreMenuBtn');
+      const moreMenu = document.getElementById('moreMenu');
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        moreMenu.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => moreMenu.classList.add('hidden'));
+      moreMenu.addEventListener('click', () => moreMenu.classList.add('hidden'));
+
+      document.getElementById('previewReadOnlyBtn').addEventListener('click', () => {
+        isReadOnly = true;
+        renderAll();
+        showToast('Vista previa de solo lectura activada.', 'info');
+      });
+      document.getElementById('exitPreviewBtn').addEventListener('click', () => {
+        if (isHardLocked) return;
+        isReadOnly = false;
+        renderAll();
+        showToast('Volviste al modo Admin.', 'success');
+      });
+      document.getElementById('exportReadOnlyHtmlBtn').addEventListener('click', exportReadOnlyHtml);
+      document.getElementById('copyReadOnlyLinkBtn').addEventListener('click', copyReadOnlyLink);
+      document.getElementById('copySummaryBtn').addEventListener('click', copyWhatsAppSummary);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+
+      // Photo upload handlers
+      document.getElementById('triggerPhotoUploadBtn').addEventListener('click', () => {
+        document.getElementById('playerPhotoInput').click();
+      });
+      document.getElementById('removePhotoBtn').addEventListener('click', () => {
+        updatePhotoPreview('', document.getElementById('playerNameInput').value);
+      });
+      document.getElementById('playerNameInput').addEventListener('input', (e) => {
+        if (!document.getElementById('playerPhotoData').value) {
+          updatePhotoPreview('', e.target.value);
+        }
+      });
+      document.getElementById('playerPhotoInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageToDataUrl(file, 160, 0.78);
+          updatePhotoPreview(dataUrl, document.getElementById('playerNameInput').value);
+          showToast('Foto lista. Recordá guardar el jugador.', 'info');
+        } catch (err) {
+          showToast('No se pudo procesar esa imagen.', 'error');
+        }
+        e.target.value = '';
+      });
+      document.getElementById('importJsonTriggerBtn').addEventListener('click', () => {
+        document.getElementById('importJsonInput').click();
+      });
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || !Array.isArray(parsed.players)) throw new Error('Formato inválido');
+            state = {
+              groupTitle: parsed.groupTitle || state.groupTitle,
+              isDemo: false,
+              players: parsed.players.map(normalizePlayer),
+              matches: Array.isArray(parsed.matches) ? parsed.matches : []
+            };
+            saveState();
+            renderAll();
+            showToast('Respaldo importado correctamente.');
+          } catch (err) {
+            showToast('El archivo JSON no es válido.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      const loadDemoHandler = () => {
+        state = createDemoState();
+        saveState();
+        renderAll();
+        showToast('Datos de ejemplo cargados.', 'info');
+      };
+      document.getElementById('loadDemoBtn').addEventListener('click', loadDemoHandler);
+      document.getElementById('emptyLoadDemoBtn').addEventListener('click', loadDemoHandler);
+      document.getElementById('resetAllBtn').addEventListener('click', clearAllData);
+      document.getElementById('bannerClearBtn').addEventListener('click', clearAllData);
+
+      // Search & sort
+      document.getElementById('searchPlayerInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderPlayersTable();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        const [k, d] = e.target.value.split('-');
+        sortKey = k;
+        sortDir = d;
+        renderPlayersTable();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.querySelectorAll('.th-sort').forEach(th => {
+        th.addEventListener('click', () => {
+          const k = th.dataset.sort;
+          if (sortKey === k) {
+            sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+          } else {
+            sortKey = k;
+            sortDir = k === 'name' ? 'asc' : 'desc';
+          }
+          const sel = document.getElementById('sortSelect');
+          const optVal = `${sortKey}-${sortDir}`;
+          if ([...sel.options].some(o => o.value === optVal)) sel.value = optVal;
+          renderPlayersTable();
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      // Player table delegation
+      const tbody = document.getElementById('playersTableBody');
+      tbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const tr = btn.closest('tr[data-player-id]');
+        if (!tr) return;
+        const id = tr.dataset.playerId;
+        const action = btn.dataset.action;
+        const player = state.players.find(p => p.id === id);
+        if (!player) return;
+
+        if (action === 'inc' || action === 'dec') {
+          const field = btn.dataset.field;
+          const delta = action === 'inc' ? 1 : -1;
+          player[field] = Math.max(0, (player[field] || 0) + delta);
+          state.isDemo = false;
+          saveState();
+          renderAll();
+        } else if (action === 'edit') {
+          openEditPlayerModal(id);
+        } else if (action === 'delete') {
+          openConfirm(
+            `¿Eliminar a ${player.name}?`,
+            'Se quitará de la tabla de estadísticas. Podés volver a agregarlo cuando quieras.',
+            () => {
+              state.players = state.players.filter(p => p.id !== id);
+              state.isDemo = false;
+              saveState();
+              renderAll();
+              showToast(`${player.name} eliminado.`, 'info');
+            },
+            'Eliminar'
+          );
+        }
+      });
+
+      tbody.addEventListener('change', (e) => {
+        const input = e.target.closest('input.inline-num-input');
+        if (!input) return;
+        const tr = input.closest('tr[data-player-id]');
+        if (!tr) return;
+        const player = state.players.find(p => p.id === tr.dataset.playerId);
+        if (!player) return;
+        const field = input.dataset.field;
+        player[field] = Math.max(0, parseInt(input.value, 10) || 0);
+        state.isDemo = false;
+        saveState();
+        renderAll();
+      });
+
+      // Player form submit
+      document.getElementById('playerForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('playerIdInput').value;
+        const name = document.getElementById('playerNameInput').value.trim();
+        if (!name) return;
+
+        const data = {
+          name,
+          pos: document.getElementById('playerPosInput').value,
+          photo: document.getElementById('playerPhotoData').value || '',
+          wins: Math.max(0, parseInt(document.getElementById('playerWinsInput').value, 10) || 0),
+          losses: Math.max(0, parseInt(document.getElementById('playerLossesInput').value, 10) || 0),
+          goals: Math.max(0, parseInt(document.getElementById('playerGoalsInput').value, 10) || 0),
+          mvp: Math.max(0, parseInt(document.getElementById('playerMvpInput').value, 10) || 0),
+        };
+
+        if (id) {
+          const idx = state.players.findIndex(p => p.id === id);
+          if (idx !== -1) state.players[idx] = { ...state.players[idx], ...data };
+          showToast(`${name} actualizado.`);
+        } else {
+          state.players.push({ id: uid(), ...data });
+          showToast(`${name} agregado a la tabla.`);
+        }
+        state.isDemo = false;
+        saveState();
+        renderAll();
+        closeModal('playerModal');
+      });
+
+      // Match modal player toggle delegation
+      const matchPlayersList = document.getElementById('matchPlayersList');
+      matchPlayersList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.res-btn');
+        if (!btn) return;
+        const group = btn.parentElement;
+        group.querySelectorAll('.res-btn').forEach(b => {
+          b.dataset.selected = 'false';
+          b.className = 'res-btn px-2.5 py-1 text-slate-400 hover:text-white transition';
+        });
+        btn.dataset.selected = 'true';
+        if (btn.dataset.res === 'win') {
+          btn.className = 'res-btn px-2.5 py-1 bg-emerald-500/25 text-emerald-300 transition';
+        } else if (btn.dataset.res === 'loss') {
+          btn.className = 'res-btn px-2.5 py-1 bg-rose-500/25 text-rose-300 transition';
+        } else {
+          btn.className = 'res-btn px-2.5 py-1 bg-white/10 text-white transition';
+        }
+        updateMatchPreview();
+      });
+      matchPlayersList.addEventListener('input', (e) => {
+        if (e.target.classList.contains('match-goals-input')) {
+          updateMatchPreview();
+        }
+      });
+
+      // Match form submit
+      document.getElementById('matchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('matchDateInput').value;
+        const note = document.getElementById('matchNoteInput').value.trim();
+        const mvpId = document.getElementById('matchMvpSelect').value || null;
+
+        const entries = [];
+        document.querySelectorAll('#matchPlayersList [data-match-player]').forEach(row => {
+          const playerId = row.dataset.matchPlayer;
+          const activeBtn = row.querySelector('.res-btn[data-selected="true"]');
+          const result = activeBtn ? activeBtn.dataset.res : 'none';
+          const goals = Math.max(0, parseInt(row.querySelector('.match-goals-input').value, 10) || 0);
+          if (result === 'win' || result === 'loss') {
+            entries.push({ playerId, result, goals });
+          }
+        });
+
+        if (entries.length === 0) {
+          showToast('Marcá al menos un jugador como Ganó o Perdió.', 'warning');
+          return;
+        }
+
+        // Apply to player totals
+        entries.forEach(en => {
+          const p = state.players.find(pl => pl.id === en.playerId);
+          if (!p) return;
+          if (en.result === 'win') p.wins += 1;
+          if (en.result === 'loss') p.losses += 1;
+          p.goals += en.goals;
+        });
+        if (mvpId) {
+          const mvpPlayer = state.players.find(pl => pl.id === mvpId);
+          if (mvpPlayer) mvpPlayer.mvp += 1;
+        }
+
+        state.matches.unshift({
+          id: uid(),
+          date,
+          note,
+          mvpId,
+          entries
+        });
+        state.isDemo = false;
+        saveState();
+        renderAll();
+        closeModal('matchModal');
+        showToast('Partido guardado y tabla actualizada.');
+      });
+
+      // Matches delete delegation
+      document.getElementById('matchesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-delete-match]');
+        if (!btn) return;
+        deleteMatch(btn.dataset.deleteMatch);
+      });
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      bindEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
